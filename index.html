@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ball in Cup Game</title>
+<style>
+  body { margin: 0; font-family: Arial; background: #f0f0f0; text-align: center; }
+  canvas { background: #fff; display: block; margin: 20px auto; border: 2px solid #000; }
+  #menu, #shop { display: none; }
+  button { margin: 5px; padding: 10px 20px; font-size: 16px; }
+</style>
+</head>
+<body>
+
+<div id="menu">
+  <h1>Level Selector</h1>
+  <div id="levels"></div>
+  <button id="shopBtn">Shop</button>
+</div>
+
+<div id="shop">
+  <h1>Shop</h1>
+  <div>
+    <button class="buyBall" data-color="orange" data-cost="0">Orange (Default)</button>
+    <button class="buyBall" data-color="blue" data-cost="10">Blue (10 coins)</button>
+    <button class="buyBall" data-color="green" data-cost="25">Green (25 coins)</button>
+  </div>
+  <p id="coinsDisplay"></p>
+  <button id="backMenu">Back to Menu</button>
+</div>
+
+<canvas id="gameCanvas" width="600" height="400"></canvas>
+<div>
+  <button id="resetBtn">Reset Level</button>
+  <button id="backBtn">Back to Menu</button>
+</div>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+let gameState = 'menu'; // menu, playing, shop
+let currentLevel = 1;
+let unlockedLevels = [1]; // start with level 1 unlocked
+let coins = 0;
+let ballColor = 'orange';
+
+const levels = [];
+for (let i = 1; i <= 25; i++) {
+  levels.push({number: i, obstacles: [], completed: false});
+}
+
+// Example obstacles for each level
+levels.forEach(level => {
+  for (let i = 0; i < level.number; i++) {
+    level.obstacles.push({x: 100 + i*40, y: 200 - i*10, width: 20, height: 100});
+  }
+});
+
+let ball = {x: 100, y: 300, radius: 15, dx: 0, dy: 0, isMoving: false};
+const cup = {x: 500, y: 350, radius: 20};
+
+function drawLevel() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  
+  // Level title
+  ctx.fillStyle = 'black';
+  ctx.font = '20px Arial';
+  ctx.fillText("Level " + currentLevel, 10, 30);
+
+  // Draw cup
+  ctx.fillStyle = 'red';
+  ctx.beginPath();
+  ctx.arc(cup.x, cup.y, cup.radius, 0, Math.PI*2);
+  ctx.fill();
+
+  // Draw ball
+  ctx.fillStyle = ballColor;
+  ctx.beginPath();
+  ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI*2);
+  ctx.fill();
+
+  // Draw obstacles
+  ctx.fillStyle = 'brown';
+  levels[currentLevel-1].obstacles.forEach(obs => {
+    ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+  });
+
+  // Draw coins
+  ctx.fillStyle = 'gold';
+  ctx.fillText("Coins: " + coins, 500, 30);
+}
+
+function resetBall() {
+  ball.x = 100;
+  ball.y = 300;
+  ball.dx = 0;
+  ball.dy = 0;
+  ball.isMoving = false;
+}
+
+function gameLoop() {
+  if(gameState !== 'playing') return;
+  
+  if(ball.isMoving) {
+    ball.x += ball.dx;
+    ball.y += ball.dy;
+    ball.dy += 0.5; // gravity
+
+    // simple collision with floor
+    if(ball.y + ball.radius > canvas.height) {
+      ball.y = canvas.height - ball.radius;
+      ball.dy *= -0.6;
+      ball.dx *= 0.8;
+      if(Math.abs(ball.dy) < 1) ball.isMoving = false;
+    }
+
+    // Check cup
+    const dist = Math.hypot(ball.x - cup.x, ball.y - cup.y);
+    if(dist < ball.radius + cup.radius) {
+      // Level complete
+      coins += currentLevel * 5; // reward coins
+      levels[currentLevel-1].completed = true;
+      if(!unlockedLevels.includes(currentLevel+1) && currentLevel < 25) {
+        unlockedLevels.push(currentLevel+1);
+      }
+      alert("Level Complete!");
+      showMenu();
+    }
+  }
+
+  drawLevel();
+  requestAnimationFrame(gameLoop);
+}
+
+// Level Selector Menu
+const levelsDiv = document.getElementById("levels");
+function showMenu() {
+  gameState = 'menu';
+  document.getElementById("menu").style.display = 'block';
+  document.getElementById("shop").style.display = 'none';
+  resetBall();
+  canvas.style.display = 'block';
+  document.getElementById("resetBtn").style.display = 'inline-block';
+  document.getElementById("backBtn").style.display = 'inline-block';
+  
+  levelsDiv.innerHTML = '';
+  for(let i=1;i<=25;i++){
+    const btn = document.createElement('button');
+    btn.textContent = 'Level ' + i;
+    if(!unlockedLevels.includes(i)) btn.disabled = true;
+    btn.onclick = () => {
+      currentLevel = i;
+      gameState = 'playing';
+      resetBall();
+      gameLoop();
+    };
+    levelsDiv.appendChild(btn);
+  }
+}
+showMenu();
+
+// Shop
+document.getElementById("shopBtn").onclick = () => {
+  gameState = 'shop';
+  document.getElementById("menu").style.display = 'none';
+  document.getElementById("shop").style.display = 'block';
+  updateCoinsDisplay();
+};
+
+document.getElementById("backMenu").onclick = showMenu;
+
+function updateCoinsDisplay() {
+  document.getElementById("coinsDisplay").textContent = "Coins: " + coins;
+}
+
+document.querySelectorAll('.buyBall').forEach(btn => {
+  btn.onclick = () => {
+    const color = btn.dataset.color;
+    const cost = parseInt(btn.dataset.cost);
+    if(coins >= cost){
+      coins -= cost;
+      ballColor = color;
+      updateCoinsDisplay();
+    } else {
+      alert("Not enough coins!");
+    }
+  };
+});
+
+// Reset & Back buttons
+document.getElementById("resetBtn").onclick = resetBall;
+document.getElementById("backBtn").onclick = showMenu;
+
+// Shoot mechanic
+canvas.addEventListener('mousedown', e => {
+  if(gameState !== 'playing') return;
+  const rect = canvas.getBoundingClientRect();
+  const mouseX = e.clientX - rect.left;
+  const mouseY = e.clientY - rect.top;
+  const angle = Math.atan2(ball.y - mouseY, ball.x - mouseX);
+  const power = Math.min(15, Math.hypot(mouseX - ball.x, mouseY - ball.y)/10);
+  ball.dx = -Math.cos(angle) * power;
+  ball.dy = -Math.sin(angle) * power;
+  ball.isMoving = true;
+});
+</script>
+</body>
+</html>
